@@ -7,7 +7,7 @@
     "send": {
       "payload": {
         "$bytes": {
-          "serializedRequestBytes": 1048577
+          "serializedRequestBytes": 262145
         }
       }
     }
@@ -70,7 +70,7 @@
     },
     "delivery": "NOT_SENT",
     "byteTrace": [
-      "request:1048577:rejected"
+      "request:262145:rejected"
     ],
     "redactionTrace": [],
     "fixtureTrace": [],

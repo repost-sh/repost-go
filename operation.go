@@ -176,7 +176,7 @@ func (r *Runtime) sendAdmitted(ctx context.Context, permit *operationPermit, sch
 	if marshaled.err != nil {
 		return nil, &Error{Code: ErrorCodeSerialization, DeliveryState: DeliveryStateNotSent, OperationID: operationID, IdempotencyKey: idempotencyKey}
 	}
-	if len(body) > maxPayloadBytes {
+	if len(body) > maxRequestBytes {
 		return nil, &Error{Code: ErrorCodeRequestTooLarge, DeliveryState: DeliveryStateNotSent, OperationID: operationID, IdempotencyKey: idempotencyKey}
 	}
 	permit.shrinkRequest(int64(len(body)))
@@ -373,7 +373,7 @@ func marshalEnvelope(customerID, eventType, timestamp string, data *OrderedObjec
 	body.Set("customerId", customerID)
 	body.Set("timestamp", timestamp)
 	body.Set("data", data)
-	return body.marshalJSONLimit(maxPayloadBytes)
+	return body.marshalJSONLimit(maxRequestBytes)
 }
 
 func (r *Runtime) preAttemptTerminal(ctx context.Context, permit *operationPermit, committed bool, attempts int, operationID, key string) *Error {

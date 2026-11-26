@@ -36,6 +36,12 @@
       "wireBytes": 90,
       "decodedBytes": 90
     },
+    "duplicateIdentity": {
+      "kind": "base64",
+      "data": "eyJlcnJvciI6ImR1cGxpY2F0ZSIsImlkIjoibXNnXzEifQ==",
+      "wireBytes": 34,
+      "decodedBytes": 34
+    },
     "corruptGzipTrailer": {
       "kind": "base64",
       "data": "H4sIAAAAAAAAEzXLsQqAIBRG4Xf5Z42rQ4Nv0N7UImISDmZ0r0NE7x4GwRm/cyOvcCi8eQMFuY4Eh1h3OUOUgdMuUIiNpZZ0Tt3Gxv4HfcklsYRywMGSHTUZTWYmcl8DES14XpGKHJtoAAP/",

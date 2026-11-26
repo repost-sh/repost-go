@@ -1,8 +1,8 @@
 {
   "scenarioId": "concurrency-weighted-byte-contention-and-reuse",
-  "description": "One operation atomically reserves the portable 2359296-byte request, response, and parser-scratch set and converts request workspace to an exact retained 1 MiB request. A concurrent operation cannot acquire another complete set from the 4 MiB minimum and fails before observer/configuration/hooks/serialization/network with OVERLOADED/NOT_SENT and no partial byte acquisition. Releasing the held operation and then admitting an exact-1 MiB request plus exact-1 MiB response proves response/parser reservations have no post-publication rejection and all permits are reusable.",
+  "description": "Two operations each atomically reserve the portable 2359296-byte request, response, and parser-scratch set and convert their request workspace to an exact retained 256 KiB request (the publish cap), leaving 1048576 bytes of the 4 MiB minimum. A third concurrent operation cannot acquire another complete set and fails before observer/configuration/hooks/serialization/network with OVERLOADED/NOT_SENT and no partial byte acquisition. Releasing both held operations and then admitting an exact-256 KiB request plus exact-1 MiB response proves response/parser reservations have no post-publication rejection and all permits are reusable.",
   "runtime": {
-    "maxInFlight": 2,
+    "maxInFlight": 3,
     "maxBufferedBytes": 4194304
   },
   "operations": [
@@ -14,13 +14,38 @@
       "options": {
         "idempotencyKey": "idem_buffer_held"
       },
-      "requestBytes": 1048576,
+      "requestBytes": 262144,
       "fixtureScript": [
         {
           "action": "hold",
           "attempt": 1,
           "phase": "beforeRequestBytes",
           "barrier": "buffer-held"
+        },
+        {
+          "action": "respond",
+          "attempt": 1,
+          "status": 202,
+          "bodyKind": "valid",
+          "responseBytes": 104
+        }
+      ]
+    },
+    {
+      "operationId": "op-buffer-held-2",
+      "input": {
+        "profile": "valid"
+      },
+      "options": {
+        "idempotencyKey": "idem_buffer_held_2"
+      },
+      "requestBytes": 262144,
+      "fixtureScript": [
+        {
+          "action": "hold",
+          "attempt": 1,
+          "phase": "beforeRequestBytes",
+          "barrier": "buffer-held-2"
         },
         {
           "action": "respond",
@@ -39,7 +64,7 @@
       "options": {
         "idempotencyKey": "idem_buffer_overflow"
       },
-      "requestBytes": 1048576,
+      "requestBytes": 262144,
       "fixtureScript": [
         {
           "action": "respond",
@@ -58,7 +83,7 @@
       "options": {
         "idempotencyKey": "idem_buffer_probe"
       },
-      "requestBytes": 1048576,
+      "requestBytes": 262144,
       "fixtureScript": [
         {
           "action": "respond",
@@ -79,6 +104,15 @@
       "action": "awaitBarrier",
       "operationId": "op-buffer-held",
       "barrier": "buffer-held"
+    },
+    {
+      "action": "start",
+      "operationId": "op-buffer-held-2"
+    },
+    {
+      "action": "awaitBarrier",
+      "operationId": "op-buffer-held-2",
+      "barrier": "buffer-held-2"
     },
     {
       "action": "checkpoint",
@@ -105,6 +139,14 @@
       "operationId": "op-buffer-held"
     },
     {
+      "action": "release",
+      "barrier": "buffer-held-2"
+    },
+    {
+      "action": "awaitTerminal",
+      "operationId": "op-buffer-held-2"
+    },
+    {
       "action": "start",
       "operationId": "op-buffer-probe"
     },
@@ -123,20 +165,29 @@
       "operation:op-buffer-held:reservation.acquire:reserved=1",
       "operation:op-buffer-held:observer.start",
       "barrier:buffer-held:reached:operation=op-buffer-held:inFlight=1",
-      "checkpoint:bytes-retained:state=OPEN:inFlight=1:queuedWaiters=0",
-      "operation:op-buffer-overflow:permit.acquire:inFlight=2",
-      "operation:op-buffer-overflow:reservation.acquire:reserved=2",
-      "operation:op-buffer-overflow:permit.release:inFlight=1",
+      "operation:op-buffer-held-2:permit.acquire:inFlight=2",
+      "operation:op-buffer-held-2:reservation.acquire:reserved=2",
+      "operation:op-buffer-held-2:observer.start",
+      "barrier:buffer-held-2:reached:operation=op-buffer-held-2:inFlight=2",
+      "checkpoint:bytes-retained:state=OPEN:inFlight=2:queuedWaiters=0",
+      "operation:op-buffer-overflow:permit.acquire:inFlight=3",
+      "operation:op-buffer-overflow:reservation.acquire:reserved=3",
+      "operation:op-buffer-overflow:permit.release:inFlight=2",
       "operation:op-buffer-overflow:primary.complete:OVERLOADED:NOT_SENT",
       "operation:op-buffer-overflow:outcome.complete:OVERLOADED:NOT_SENT",
-      "operation:op-buffer-overflow:reservation.release:reserved=1",
+      "operation:op-buffer-overflow:reservation.release:reserved=2",
       "operation:op-buffer-overflow:terminal:OVERLOADED:NOT_SENT:attempts=0",
-      "checkpoint:byte-overflow-rejected:state=OPEN:inFlight=1:queuedWaiters=0",
-      "operation:op-buffer-held:permit.release:inFlight=0",
+      "checkpoint:byte-overflow-rejected:state=OPEN:inFlight=2:queuedWaiters=0",
+      "operation:op-buffer-held:permit.release:inFlight=1",
       "operation:op-buffer-held:primary.complete:OK:ACCEPTED",
       "operation:op-buffer-held:outcome.complete:OK:ACCEPTED",
-      "operation:op-buffer-held:reservation.release:reserved=0",
+      "operation:op-buffer-held:reservation.release:reserved=1",
       "operation:op-buffer-held:terminal:OK:ACCEPTED:attempts=1",
+      "operation:op-buffer-held-2:permit.release:inFlight=0",
+      "operation:op-buffer-held-2:primary.complete:OK:ACCEPTED",
+      "operation:op-buffer-held-2:outcome.complete:OK:ACCEPTED",
+      "operation:op-buffer-held-2:reservation.release:reserved=0",
+      "operation:op-buffer-held-2:terminal:OK:ACCEPTED:attempts=1",
       "operation:op-buffer-probe:permit.acquire:inFlight=1",
       "operation:op-buffer-probe:reservation.acquire:reserved=1",
       "operation:op-buffer-probe:observer.start",
@@ -151,24 +202,24 @@
       {
         "name": "bytes-retained",
         "state": "OPEN",
-        "inFlight": 1,
-        "completionReservations": 1,
+        "inFlight": 2,
+        "completionReservations": 2,
         "activeTerminalOperation": null,
         "queuedTerminalTasks": 0,
-        "currentBufferedBytes": 2359296,
+        "currentBufferedBytes": 3145728,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 1,
+        "totalPermitAcquires": 2,
         "totalPermitRejects": 0,
         "totalPermitReleases": 0,
-        "totalByteAcquires": 3,
+        "totalByteAcquires": 6,
         "totalByteRejects": 0,
         "totalByteReleases": 0,
         "deadlineCallbacks": 0,
         "terminalDispatches": 0,
         "ghostWorkAttempts": 0,
         "diagnostics": {
-          "inFlightOperations": 1,
-          "bufferedBytes": 2359296,
+          "inFlightOperations": 2,
+          "bufferedBytes": 3145728,
           "concurrencyOverloadRejections": 0,
           "requestByteOverloadRejections": 0,
           "responseByteOverloadRejections": 0,
@@ -184,24 +235,24 @@
       {
         "name": "byte-overflow-rejected",
         "state": "OPEN",
-        "inFlight": 1,
-        "completionReservations": 1,
+        "inFlight": 2,
+        "completionReservations": 2,
         "activeTerminalOperation": null,
         "queuedTerminalTasks": 0,
-        "currentBufferedBytes": 2359296,
+        "currentBufferedBytes": 3145728,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 2,
+        "totalPermitAcquires": 3,
         "totalPermitRejects": 0,
         "totalPermitReleases": 1,
-        "totalByteAcquires": 3,
+        "totalByteAcquires": 6,
         "totalByteRejects": 1,
         "totalByteReleases": 0,
         "deadlineCallbacks": 0,
         "terminalDispatches": 0,
         "ghostWorkAttempts": 0,
         "diagnostics": {
-          "inFlightOperations": 1,
-          "bufferedBytes": 2359296,
+          "inFlightOperations": 2,
+          "bufferedBytes": 3145728,
           "concurrencyOverloadRejections": 0,
           "requestByteOverloadRejections": 1,
           "responseByteOverloadRejections": 0,
@@ -223,12 +274,12 @@
         "queuedTerminalTasks": 0,
         "currentBufferedBytes": 0,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 3,
+        "totalPermitAcquires": 4,
         "totalPermitRejects": 0,
-        "totalPermitReleases": 3,
-        "totalByteAcquires": 6,
+        "totalPermitReleases": 4,
+        "totalByteAcquires": 9,
         "totalByteRejects": 1,
-        "totalByteReleases": 6,
+        "totalByteReleases": 9,
         "deadlineCallbacks": 0,
         "terminalDispatches": 0,
         "ghostWorkAttempts": 0,
@@ -251,6 +302,33 @@
     "operations": [
       {
         "operationId": "op-buffer-held",
+        "code": "OK",
+        "delivery": "ACCEPTED",
+        "attemptCount": 1,
+        "completionRoute": "OPERATION_EXECUTION",
+        "sideEffects": {
+          "permitAcquires": 1,
+          "permitRejects": 0,
+          "permitReleases": 1,
+          "observerStarts": 1,
+          "configurationSnapshots": 1,
+          "credentialResolutions": 1,
+          "defaultSnapshots": 1,
+          "idempotencyGenerations": 0,
+          "serializations": 1,
+          "networkAttempts": 1,
+          "byteAcquires": 3,
+          "byteRejects": 0,
+          "byteReleases": 3,
+          "deadlineCallbacks": 0,
+          "terminalDispatches": 0,
+          "ghostWorkAttempts": 0,
+          "reservationAcquires": 1,
+          "reservationReleases": 1
+        }
+      },
+      {
+        "operationId": "op-buffer-held-2",
         "code": "OK",
         "delivery": "ACCEPTED",
         "attemptCount": 1,
@@ -334,22 +412,22 @@
     "finalRuntime": {
       "state": "OPEN",
       "inFlight": 0,
-      "maxObservedInFlight": 2,
+      "maxObservedInFlight": 3,
       "completionReservations": 0,
-      "maxObservedCompletionReservations": 2,
+      "maxObservedCompletionReservations": 3,
       "activeTerminalOperation": null,
       "queuedTerminalTasks": 0,
       "currentBufferedBytes": 0,
-      "maxObservedBufferedBytes": 2359296,
+      "maxObservedBufferedBytes": 3932160,
       "queuedWaiters": 0,
-      "totalPermitAcquires": 3,
+      "totalPermitAcquires": 4,
       "totalPermitRejects": 0,
-      "totalPermitReleases": 3,
-      "totalReservationAcquires": 3,
-      "totalReservationReleases": 3,
-      "totalByteAcquires": 6,
+      "totalPermitReleases": 4,
+      "totalReservationAcquires": 4,
+      "totalReservationReleases": 4,
+      "totalByteAcquires": 9,
       "totalByteRejects": 1,
-      "totalByteReleases": 6,
+      "totalByteReleases": 9,
       "deadlineCallbacks": 0,
       "terminalDispatches": 0,
       "ghostWorkAttempts": 0,

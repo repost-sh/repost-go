@@ -1,13 +1,13 @@
 {
   "caseId": "configuration-buffer-budget-minimum-request-response-headroom",
   "category": "configuration",
-  "description": "The 4 MiB minimum weighted runtime budget atomically admits a retained exact-1 MiB request, an exact-1 MiB valid padded-JSON response workspace, and the distinct 256 KiB parser-scratch reservation without self-starvation, hidden acquisition, or leaked permits.",
+  "description": "The 4 MiB minimum weighted runtime budget atomically admits a retained exact-256 KiB request (the publish cap), an exact-1 MiB valid padded-JSON response workspace, and the distinct 256 KiB parser-scratch reservation without self-starvation, hidden acquisition, or leaked permits.",
   "input": {
     "profile": "valid",
     "send": {
       "payload": {
         "$bytes": {
-          "serializedRequestBytes": 1048576
+          "serializedRequestBytes": 262144
         }
       }
     }
@@ -70,7 +70,7 @@
     "error": null,
     "delivery": "ACCEPTED",
     "byteTrace": [
-      "request:1048576:accepted",
+      "request:262144:accepted",
       "response-wire:1048576:accepted",
       "response-decoded:1048576:accepted"
     ],
@@ -78,9 +78,9 @@
     "fixtureTrace": [
       "fixture:attempt:1:accepted",
       "fixture:attempt:1:idempotency:idem_buffer_minimum_headroom",
-      "fixture:attempt:1:request-bytes:1048576",
+      "fixture:attempt:1:request-bytes:262144",
       "fixture:attempt:1:response-bytes:1048576",
-      "fixture:serialization-buffer-peak:1048576"
+      "fixture:serialization-buffer-peak:262144"
     ],
     "result": {
       "id": "msg_1",

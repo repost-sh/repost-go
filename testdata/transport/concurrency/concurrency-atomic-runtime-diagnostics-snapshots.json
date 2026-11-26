@@ -1,8 +1,8 @@
 {
   "scenarioId": "concurrency-atomic-runtime-diagnostics-snapshots",
-  "description": "Execute this deterministic barrier schedule 1000 times: one atomic 2359296-byte portable request/response/parser acquisition, a second pre-side-effect full-set rejection, terminalization, and close are each sampled from one immutable RuntimeState; counters are monotonic and no snapshot may combine closed=true with nonzero in-flight or buffered bytes.",
+  "description": "Execute this deterministic barrier schedule 1000 times: two atomic 2359296-byte portable request/response/parser acquisitions each converted to an exact retained 256 KiB request (the publish cap), a third pre-side-effect full-set rejection, terminalization, and close are each observed through runtime diagnostics snapshots that never tear: in-flight and buffered bytes move together, overload counters never decrease, and a closed snapshot never reports retained resources.",
   "runtime": {
-    "maxInFlight": 2,
+    "maxInFlight": 3,
     "maxBufferedBytes": 4194304
   },
   "operations": [
@@ -14,13 +14,38 @@
       "options": {
         "idempotencyKey": "idem_snapshot_a"
       },
-      "requestBytes": 1048576,
+      "requestBytes": 262144,
       "fixtureScript": [
         {
           "action": "hold",
           "attempt": 1,
           "phase": "beforeRequestBytes",
           "barrier": "snapshot-a"
+        },
+        {
+          "action": "respond",
+          "attempt": 1,
+          "status": 202,
+          "bodyKind": "valid",
+          "responseBytes": 104
+        }
+      ]
+    },
+    {
+      "operationId": "op-snapshot-a2",
+      "input": {
+        "profile": "valid"
+      },
+      "options": {
+        "idempotencyKey": "idem_snapshot_a_2"
+      },
+      "requestBytes": 262144,
+      "fixtureScript": [
+        {
+          "action": "hold",
+          "attempt": 1,
+          "phase": "beforeRequestBytes",
+          "barrier": "snapshot-a2"
         },
         {
           "action": "respond",
@@ -62,6 +87,15 @@
       "barrier": "snapshot-a"
     },
     {
+      "action": "start",
+      "operationId": "op-snapshot-a2"
+    },
+    {
+      "action": "awaitBarrier",
+      "operationId": "op-snapshot-a2",
+      "barrier": "snapshot-a2"
+    },
+    {
       "action": "checkpoint",
       "name": "snapshot-one-acquired"
     },
@@ -85,6 +119,10 @@
       "operationId": "op-snapshot-a"
     },
     {
+      "action": "awaitTerminal",
+      "operationId": "op-snapshot-a2"
+    },
+    {
       "action": "checkpoint",
       "name": "snapshot-closed-drained"
     }
@@ -95,21 +133,30 @@
       "operation:op-snapshot-a:reservation.acquire:reserved=1",
       "operation:op-snapshot-a:observer.start",
       "barrier:snapshot-a:reached:operation=op-snapshot-a:inFlight=1",
-      "checkpoint:snapshot-one-acquired:state=OPEN:inFlight=1:queuedWaiters=0",
-      "operation:op-snapshot-reject:permit.acquire:inFlight=2",
-      "operation:op-snapshot-reject:reservation.acquire:reserved=2",
-      "operation:op-snapshot-reject:permit.release:inFlight=1",
+      "operation:op-snapshot-a2:permit.acquire:inFlight=2",
+      "operation:op-snapshot-a2:reservation.acquire:reserved=2",
+      "operation:op-snapshot-a2:observer.start",
+      "barrier:snapshot-a2:reached:operation=op-snapshot-a2:inFlight=2",
+      "checkpoint:snapshot-one-acquired:state=OPEN:inFlight=2:queuedWaiters=0",
+      "operation:op-snapshot-reject:permit.acquire:inFlight=3",
+      "operation:op-snapshot-reject:reservation.acquire:reserved=3",
+      "operation:op-snapshot-reject:permit.release:inFlight=2",
       "operation:op-snapshot-reject:primary.complete:OVERLOADED:NOT_SENT",
       "operation:op-snapshot-reject:outcome.complete:OVERLOADED:NOT_SENT",
-      "operation:op-snapshot-reject:reservation.release:reserved=1",
+      "operation:op-snapshot-reject:reservation.release:reserved=2",
       "operation:op-snapshot-reject:terminal:OVERLOADED:NOT_SENT:attempts=0",
-      "checkpoint:snapshot-byte-rejected:state=OPEN:inFlight=1:queuedWaiters=0",
-      "runtime:close.begin:inFlight=1",
-      "operation:op-snapshot-a:permit.release:inFlight=0",
+      "checkpoint:snapshot-byte-rejected:state=OPEN:inFlight=2:queuedWaiters=0",
+      "runtime:close.begin:inFlight=2",
+      "operation:op-snapshot-a:permit.release:inFlight=1",
       "operation:op-snapshot-a:primary.complete:CLOSED:NOT_SENT",
       "operation:op-snapshot-a:outcome.complete:CLOSED:NOT_SENT",
-      "operation:op-snapshot-a:reservation.release:reserved=0",
+      "operation:op-snapshot-a:reservation.release:reserved=1",
       "operation:op-snapshot-a:terminal:CLOSED:NOT_SENT:attempts=1",
+      "operation:op-snapshot-a2:permit.release:inFlight=0",
+      "operation:op-snapshot-a2:primary.complete:CLOSED:NOT_SENT",
+      "operation:op-snapshot-a2:outcome.complete:CLOSED:NOT_SENT",
+      "operation:op-snapshot-a2:reservation.release:reserved=0",
+      "operation:op-snapshot-a2:terminal:CLOSED:NOT_SENT:attempts=1",
       "runtime:close.end:inFlight=0",
       "checkpoint:snapshot-closed-drained:state=CLOSED:inFlight=0:queuedWaiters=0"
     ],
@@ -117,24 +164,24 @@
       {
         "name": "snapshot-one-acquired",
         "state": "OPEN",
-        "inFlight": 1,
-        "completionReservations": 1,
+        "inFlight": 2,
+        "completionReservations": 2,
         "activeTerminalOperation": null,
         "queuedTerminalTasks": 0,
-        "currentBufferedBytes": 2359296,
+        "currentBufferedBytes": 3145728,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 1,
+        "totalPermitAcquires": 2,
         "totalPermitRejects": 0,
         "totalPermitReleases": 0,
-        "totalByteAcquires": 3,
+        "totalByteAcquires": 6,
         "totalByteRejects": 0,
         "totalByteReleases": 0,
         "deadlineCallbacks": 0,
         "terminalDispatches": 0,
         "ghostWorkAttempts": 0,
         "diagnostics": {
-          "inFlightOperations": 1,
-          "bufferedBytes": 2359296,
+          "inFlightOperations": 2,
+          "bufferedBytes": 3145728,
           "concurrencyOverloadRejections": 0,
           "requestByteOverloadRejections": 0,
           "responseByteOverloadRejections": 0,
@@ -150,24 +197,24 @@
       {
         "name": "snapshot-byte-rejected",
         "state": "OPEN",
-        "inFlight": 1,
-        "completionReservations": 1,
+        "inFlight": 2,
+        "completionReservations": 2,
         "activeTerminalOperation": null,
         "queuedTerminalTasks": 0,
-        "currentBufferedBytes": 2359296,
+        "currentBufferedBytes": 3145728,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 2,
+        "totalPermitAcquires": 3,
         "totalPermitRejects": 0,
         "totalPermitReleases": 1,
-        "totalByteAcquires": 3,
+        "totalByteAcquires": 6,
         "totalByteRejects": 1,
         "totalByteReleases": 0,
         "deadlineCallbacks": 0,
         "terminalDispatches": 0,
         "ghostWorkAttempts": 0,
         "diagnostics": {
-          "inFlightOperations": 1,
-          "bufferedBytes": 2359296,
+          "inFlightOperations": 2,
+          "bufferedBytes": 3145728,
           "concurrencyOverloadRejections": 0,
           "requestByteOverloadRejections": 1,
           "responseByteOverloadRejections": 0,
@@ -189,14 +236,14 @@
         "queuedTerminalTasks": 0,
         "currentBufferedBytes": 0,
         "queuedWaiters": 0,
-        "totalPermitAcquires": 2,
+        "totalPermitAcquires": 3,
         "totalPermitRejects": 0,
-        "totalPermitReleases": 2,
-        "totalByteAcquires": 3,
+        "totalPermitReleases": 3,
+        "totalByteAcquires": 6,
         "totalByteRejects": 1,
-        "totalByteReleases": 3,
+        "totalByteReleases": 6,
         "deadlineCallbacks": 0,
-        "terminalDispatches": 1,
+        "terminalDispatches": 2,
         "ghostWorkAttempts": 0,
         "diagnostics": {
           "inFlightOperations": 0,
@@ -217,6 +264,33 @@
     "operations": [
       {
         "operationId": "op-snapshot-a",
+        "code": "CLOSED",
+        "delivery": "NOT_SENT",
+        "attemptCount": 1,
+        "completionRoute": "TERMINAL_DISPATCHER",
+        "sideEffects": {
+          "permitAcquires": 1,
+          "permitRejects": 0,
+          "permitReleases": 1,
+          "observerStarts": 1,
+          "configurationSnapshots": 1,
+          "credentialResolutions": 1,
+          "defaultSnapshots": 1,
+          "idempotencyGenerations": 0,
+          "serializations": 1,
+          "networkAttempts": 1,
+          "byteAcquires": 3,
+          "byteRejects": 0,
+          "byteReleases": 3,
+          "deadlineCallbacks": 0,
+          "terminalDispatches": 1,
+          "ghostWorkAttempts": 0,
+          "reservationAcquires": 1,
+          "reservationReleases": 1
+        }
+      },
+      {
+        "operationId": "op-snapshot-a2",
         "code": "CLOSED",
         "delivery": "NOT_SENT",
         "attemptCount": 1,
@@ -273,24 +347,24 @@
     "finalRuntime": {
       "state": "CLOSED",
       "inFlight": 0,
-      "maxObservedInFlight": 2,
+      "maxObservedInFlight": 3,
       "completionReservations": 0,
-      "maxObservedCompletionReservations": 2,
+      "maxObservedCompletionReservations": 3,
       "activeTerminalOperation": null,
       "queuedTerminalTasks": 0,
       "currentBufferedBytes": 0,
-      "maxObservedBufferedBytes": 2359296,
+      "maxObservedBufferedBytes": 3932160,
       "queuedWaiters": 0,
-      "totalPermitAcquires": 2,
+      "totalPermitAcquires": 3,
       "totalPermitRejects": 0,
-      "totalPermitReleases": 2,
-      "totalReservationAcquires": 2,
-      "totalReservationReleases": 2,
-      "totalByteAcquires": 3,
+      "totalPermitReleases": 3,
+      "totalReservationAcquires": 3,
+      "totalReservationReleases": 3,
+      "totalByteAcquires": 6,
       "totalByteRejects": 1,
-      "totalByteReleases": 3,
+      "totalByteReleases": 6,
       "deadlineCallbacks": 0,
-      "terminalDispatches": 1,
+      "terminalDispatches": 2,
       "ghostWorkAttempts": 0,
       "diagnostics": {
         "inFlightOperations": 0,

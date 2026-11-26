@@ -259,70 +259,6 @@ func DialTLS(ctx context.Context, address string, timeout time.Duration, resolve
 	return tlsConnection, nil
 }
 
-// DialTCP resolves and connects under one total connect budget.
-func DialTCP(ctx context.Context, address string, timeout time.Duration, resolver Resolver) (net.Conn, error) {
-	host, port, err := net.SplitHostPort(address)
-	if err != nil {
-		return nil, err
-	}
-	connectContext, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	dialer := &net.Dialer{}
-	if resolver == nil {
-		if _, parseErr := netip.ParseAddr(host); parseErr != nil {
-			return dialer.DialContext(connectContext, "tcp", address)
-		}
-	}
-
-	addresses, err := resolve(connectContext, host, resolver)
-	if err != nil {
-		return nil, err
-	}
-	if len(addresses) == 0 {
-		return nil, &net.DNSError{Err: "no addresses", Name: host, IsNotFound: true}
-	}
-
-	return dialResolved(connectContext, port, addresses, dialer.DialContext)
-}
-
-func dialResolved(ctx context.Context, port string, addresses []netip.Addr, dial func(context.Context, string, string) (net.Conn, error)) (net.Conn, error) {
-	dialContext, cancel := context.WithCancel(ctx)
-	defer cancel()
-	type result struct {
-		connection net.Conn
-		err        error
-	}
-	results := make(chan result, len(addresses))
-	for _, address := range addresses {
-		go func() {
-			connection, err := dial(dialContext, "tcp", net.JoinHostPort(address.String(), port))
-			results <- result{connection: connection, err: err}
-		}()
-	}
-	var winner net.Conn
-	var lastErr error
-	for range addresses {
-		current := <-results
-		if current.connection != nil {
-			if winner == nil {
-				winner = current.connection
-				cancel()
-			} else {
-				_ = current.connection.Close()
-			}
-		} else if current.err != nil {
-			lastErr = current.err
-		}
-	}
-	if winner != nil {
-		return winner, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return nil, lastErr
-}
-
 // Client performs a TLS handshake over an established direct or CONNECT
 // tunnel connection.
 func Client(ctx context.Context, connection net.Conn, config *tls.Config) (*tls.Conn, error) {
@@ -331,14 +267,4 @@ func Client(ctx context.Context, connection net.Conn, config *tls.Config) (*tls.
 		return nil, err
 	}
 	return tlsConnection, nil
-}
-
-func resolve(ctx context.Context, host string, resolver Resolver) ([]netip.Addr, error) {
-	if address, err := netip.ParseAddr(host); err == nil {
-		return []netip.Addr{address}, nil
-	}
-	if resolver != nil {
-		return resolver(ctx, host)
-	}
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }

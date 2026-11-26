@@ -86,7 +86,7 @@ func encodeRequestHeaders(request *Request) ([]byte, error) {
 	if request.TraceState != "" && request.TraceParent == "" {
 		return nil, errors.New("h2: tracestate requires traceparent")
 	}
-	if len(request.Body) > maxBodyBytes {
+	if len(request.Body) > wirelimits.RequestBodyBytes {
 		return nil, errors.New("h2: request exceeds the size limit")
 	}
 
@@ -229,7 +229,10 @@ func finalizeResponse(response *Response) (Response, error) {
 		}
 	}
 	limit := maxBodyBytes
-	if response.Status < 200 || response.Status >= 300 {
+	// A 409 keeps the 2xx limit: on the Send log shape a duplicate
+	// idempotency key answers 409 with the original message id (spec
+	// 2026-09-16 §9), read like an accepted body.
+	if (response.Status < 200 || response.Status >= 300) && response.Status != 409 {
 		limit = errorBodyBytes
 	}
 

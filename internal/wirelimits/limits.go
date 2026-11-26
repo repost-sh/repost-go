@@ -2,8 +2,10 @@
 // and HTTP/2 transports.
 package wirelimits
 
-// Shared response wire limits.
+// Shared wire limits. BodyBytes bounds responses; RequestBodyBytes bounds the
+// publish request body (256 KiB, the server's 413 threshold).
 const (
+	RequestBodyBytes = 256 << 10
 	BodyBytes        = 1 << 20
 	ErrorBodyBytes   = 64 << 10
 	ExpansionRatio   = 100

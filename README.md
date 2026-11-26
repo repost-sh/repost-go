@@ -1,90 +1,22 @@
 # repost-go
 
-Official Repost client SDK runtime for Go. The Repost CLI generates typed
-models and webhook methods from your `.repost` schema; this module provides
-validation, serialization, retries, idempotency, HTTP/1.1 and HTTP/2 transport,
-delivery outcomes, and lifecycle management.
-
-The SDK requires Go 1.25 or later. It is for trusted server-side code only
-because it carries an environment-scoped publish credential.
-
-## Install and generate
-
-```bash
-go get github.com/repost-sh/repost-go
-repost schema init --language go --output ../internal/repostclient
-repost schema migrate dev --name init
-```
-
-The output path is relative to `repost/schema.repost`. Commit the generated
-package with the schema migration that produced it. Use
-`repost schema generate --check` in CI to detect drift.
-
-## Send an event
+Type-safe webhook publishing for Go, generated from your Repost schema. The runtime handles descriptor-driven serialization, Standard Webhooks envelopes, idempotency, retries, and publishing — you call typed methods on a generated client:
 
 ```go
-client, err := repostclient.NewClient(repost.ClientOptions{})
-if err != nil {
-    return err
-}
-defer client.Close()
-
-result, err := client.Webhooks.Order.Created(ctx, repostclient.OrderCreatedInput{
-    CustomerID:     "customer_123",
-    Data:           repostclient.Order{ID: "order_1001"},
-    IdempotencyKey: "order_1001:created",
-})
-if err != nil {
-    return err
-}
-log.Printf("accepted message %s", result.ID)
+import repost "github.com/repost-sh/repost-go"
 ```
 
-Set `REPOST_SEND_API_KEY` in the process environment, or pass `APIKey` or
-`APIKeyProvider` in `ClientOptions`. Create one client for each application
-process and close it during graceful shutdown. The client is safe for
-concurrent sends and owns bounded connection pools and observer state.
+It is part of the [Repost](https://repost.sh) platform for versioned, schema-first webhooks. Generated clients embed the types from your schema; this package implements every behavior behind them. See the [documentation](https://repost.sh/docs) for the full picture.
 
-## Testing
+## Getting started
 
-The `reposttest` package provides a no-network scripted transport, fixed and
-sequenced generators, a manual clock and scheduler, retry entropy, and a
-recording observer:
+- [Quickstart](https://repost.sh/docs/send/go/quickstart) (5 min)
+- [Schema & migrations](https://repost.sh/docs/send/go/generation) (15 min)
+- [Add Repost to an existing project](https://repost.sh/docs/send/go/existing-project) (15 min)
 
-```go
-transport := reposttest.NewScriptedTransport().EnqueueResponse(
-    202,
-    acceptedBody,
-    [2]string{"content-type", "application/json"},
-)
-client, err := repostclient.NewClient(repost.ClientOptions{
-    APIKey:    "test-key",
-    Transport: transport,
-})
-```
+A runnable example lives in [`examples/go`](https://github.com/repost-sh/monorepo/tree/main/examples/go).
 
-Recorded requests contain the serialized body and idempotency key but never
-the authorization credential.
+## Support
 
-## OpenTelemetry
-
-OpenTelemetry integration is isolated in its own module and release tag:
-
-```bash
-go get github.com/repost-sh/repost-go/otel
-```
-
-```go
-client, err := repostclient.NewClient(repost.ClientOptions{
-    Telemetry: otelrepost.Telemetry(),
-    Observer:  otelrepost.MetricsObserver(),
-})
-```
-
-See the [Go client documentation](https://repost.sh/docs/send/go/quickstart)
-for generation, configuration, reliability, testing, observability, framework
-integration, and security guidance.
-
-> **Read-only mirror.** Source of truth is the Repost monorepo. This repository
-> is synced and tagged automatically for each release. Please do not open pull
-> requests here.
+- [GitHub](https://github.com/repost-sh/monorepo)
+- [Documentation](https://repost.sh/docs)

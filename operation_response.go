@@ -23,6 +23,14 @@ func validateAttemptResponse(response *AttemptResponse, sentType, customerID, ti
 	if response.headerLimitViolation {
 		base.ResponseHeaderFields, base.ResponseHeaderBytes = headerCounts(response.Headers)
 	}
+	if response.Status == statusConflict && !response.headerLimitViolation {
+		if result, done := acceptDuplicate(response, base, sentType, customerID, timestamp); done {
+			if result != nil {
+				return result, nil
+			}
+			return nil, base
+		}
+	}
 	if response.Status < 200 || response.Status >= 300 {
 		base.DeliveryState = DeliveryStatePossiblySent
 		base.Retryable = responseStatusRetryable(response.Status)
@@ -72,6 +80,58 @@ func validateAttemptResponse(response *AttemptResponse, sentType, customerID, ti
 		return nil, base
 	}
 	return result, nil
+}
+
+// acceptDuplicate reads a 409 the way a 2xx is read: on the Send log shape a
+// duplicate idempotency key answers 409 with the original message id (spec
+// 2026-09-16 §9), which is an accepted replay, not a conflict. done is false
+// when the body is not that answer, so the caller keeps today's 409
+// handling; a body over the response limits is RESPONSE_TOO_LARGE exactly as
+// it would be on a 2xx.
+func acceptDuplicate(response *AttemptResponse, base *Error, sentType, customerID, timestamp string) (*SendResult, bool) {
+	if response.limitViolation || !response.normalized && !response.protocolViolation && responseExceedsLimits(response) || response.Truncated && !response.incomplete {
+		base.Code, base.DeliveryState, base.Retryable = ErrorCodeResponseTooLarge, DeliveryStatePossiblySent, false
+		return nil, true
+	}
+	if response.protocolViolation || !validJSONContentType(response.Headers) || len(response.Body) == 0 || !utf8.Valid(response.Body) {
+		return nil, false
+	}
+	result, jsonErr := decodeDuplicateResult(response.Body, sentType, customerID, timestamp)
+	if jsonErr != nil && jsonErr.Kind == strictjson.FailureLimit {
+		base.Code, base.DeliveryState, base.Retryable = ErrorCodeResponseTooLarge, DeliveryStatePossiblySent, false
+		return nil, true
+	}
+	if result == nil {
+		return nil, false
+	}
+	return result, true
+}
+
+// decodeDuplicateResult reads the log-shape 409 body: an accepted duplicate
+// carries the original message id; type and customer are the sent
+// envelope's. The timestamp is the body's own when it carries one that is
+// valid RFC 3339 (the accepted message's original timestamp), else the
+// envelope's; a stray value is ignored rather than demoting the replay to a
+// conflict. nil result means the body is not a duplicate answer.
+func decodeDuplicateResult(body []byte, sentType, customerID, timestamp string) (*SendResult, *strictjson.Error) {
+	decoded, err := strictjson.Parse(body)
+	if err != nil {
+		return nil, err
+	}
+	object, ok := decoded.(map[string]any)
+	if !ok {
+		return nil, nil
+	}
+	id, ok := object["id"].(string)
+	if !ok || !messageIDPattern.MatchString(id) {
+		return nil, nil
+	}
+	if original, ok := object["timestamp"].(string); ok {
+		if _, parseErr := time.Parse(time.RFC3339Nano, original); parseErr == nil {
+			timestamp = original
+		}
+	}
+	return &SendResult{ID: id, Type: sentType, CustomerID: customerID, Timestamp: timestamp}, nil
 }
 
 func validJSONContentType(headers []HeaderField) bool {

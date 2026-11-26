@@ -15,9 +15,12 @@ import (
 	"github.com/repost-sh/repost-go/internal/wirelimits"
 )
 
+// statusConflict is the one non-2xx status whose body the runtime reads.
+const statusConflict = 409
+
 // Exported wire limits mirror the shared transport limits.
 const (
-	MaxRequestBodyBytes       = wirelimits.BodyBytes
+	MaxRequestBodyBytes       = wirelimits.RequestBodyBytes
 	MaxCompressedBodyBytes    = wirelimits.BodyBytes
 	MaxDecompressedBodyBytes  = wirelimits.BodyBytes
 	MaxErrorBodyBytes         = wirelimits.ErrorBodyBytes
@@ -252,11 +255,13 @@ func readFinalResponse(r *bufio.Reader, onHeaders func(Response)) (Response, err
 		}
 	}
 	response.DecompressedBytes = int64(len(decoded))
-	if response.Status < 200 || response.Status >= 300 {
+	if (response.Status < 200 || response.Status >= 300) && response.Status != statusConflict {
 		response.Body = []byte{}
 		response.Truncated = len(decoded) > MaxErrorBodyBytes
 		return response, nil
 	}
+	// A 409 keeps its body: on the Send log shape a duplicate idempotency
+	// key answers 409 with the original message id (spec 2026-09-16 §9).
 	response.Body = append([]byte{}, decoded...)
 	return response, nil
 }

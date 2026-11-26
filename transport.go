@@ -2,14 +2,18 @@ package repost
 
 import (
 	"context"
+	"github.com/repost-sh/repost-go/internal/wirelimits"
 	"sync/atomic"
 	"time"
 )
 
 const (
 	defaultAPIURL = "https://api.repost.sh"
-	// maxPayloadBytes is the publish API's request and response body cap.
-	maxPayloadBytes         = 1 << 20
+	// maxPayloadBytes is the publish API's response body cap.
+	maxPayloadBytes = 1 << 20
+	// maxRequestBytes is the publish request body cap (256 KiB; the server
+	// answers 413 above it).
+	maxRequestBytes         = wirelimits.RequestBodyBytes
 	retryAfterCap           = 60 * time.Second
 	httpDateLayout          = "Mon, 02 Jan 2006 15:04:05 GMT"
 	statusAccepted          = 202

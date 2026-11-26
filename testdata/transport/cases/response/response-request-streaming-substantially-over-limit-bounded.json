@@ -70,11 +70,11 @@
     },
     "delivery": "NOT_SENT",
     "byteTrace": [
-      "request:1048577:rejected"
+      "request:262145:rejected"
     ],
     "redactionTrace": [],
     "fixtureTrace": [
-      "fixture:serialization-buffer-peak:1048577"
+      "fixture:serialization-buffer-peak:262145"
     ],
     "result": null,
     "legacyBody": {

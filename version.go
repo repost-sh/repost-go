@@ -4,7 +4,7 @@ import "fmt"
 
 // Version is the SDK release version used by transport and telemetry product
 // identification. Release automation keeps it aligned with the module tag.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // DescriptorFormatVersion is the descriptor-format version this runtime
 // implements. Generated clients declare the version they were emitted for;

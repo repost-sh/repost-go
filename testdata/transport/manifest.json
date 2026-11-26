@@ -401,6 +401,7 @@
     "network-h2-client-cancellation",
     "network-h2-goaway-metadata",
     "network-http1-fallback",
+    "idempotency-http-409-duplicate-accepted",
     "concurrency-immediate-success-release-and-probe",
     "concurrency-retry-success-release-and-probe",
     "concurrency-exact-capacity-and-overflow",

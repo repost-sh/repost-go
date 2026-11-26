@@ -1,13 +1,13 @@
 {
   "caseId": "response-request-cap-inclusive",
   "category": "response",
-  "description": "A serialized request of exactly 1 MiB is sent.",
+  "description": "A serialized request of exactly 256 KiB is sent.",
   "input": {
     "profile": "valid",
     "send": {
       "payload": {
         "$bytes": {
-          "serializedRequestBytes": 1048576
+          "serializedRequestBytes": 262144
         }
       }
     }
@@ -67,7 +67,7 @@
     "error": null,
     "delivery": "ACCEPTED",
     "byteTrace": [
-      "request:1048576:accepted",
+      "request:262144:accepted",
       "response-wire:104:accepted",
       "response-decoded:104:accepted"
     ],
@@ -75,7 +75,7 @@
     "fixtureTrace": [
       "fixture:attempt:1:accepted",
       "fixture:attempt:1:idempotency:idem_request_cap",
-      "fixture:attempt:1:request-bytes:1048576",
+      "fixture:attempt:1:request-bytes:262144",
       "fixture:attempt:1:response-bytes:104"
     ],
     "result": {
